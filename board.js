@@ -322,6 +322,7 @@ function drawBoard() {
         el('a', { className: 'button', href: '#add/' + encodeURIComponent(c.id) }, 'Add'),
         el('button', { textContent: 'Notes (' + noted + ')', className: c.notedOnly ? 'on' : 'quiet',
                        onclick: () => { c.notedOnly = !c.notedOnly; drawBoard(); scrollTo(0, 0); } }),
+        el('button', { textContent: 'Sort', className: 'quiet', onclick: sortMenu }),
         el('button', { textContent: 'Undo', id: 'undo', disabled: !c.undo.length, onclick: () => { if (undo()) redraw(); } })),
       find),
     ...c.list.rows.map(band),
@@ -386,6 +387,46 @@ function boardMenu() {
     ['Save for the PC', () => saveForPc(current.list)],
     ['Delete from this phone', () => deleteList(current.id), 'quiet'],
   ]);
+}
+
+// ---- sorting the unranked ----
+// Gear Balancer's names, as they stand in the export's lines.
+const SORT_STATS = ['Damage', 'DPS', 'Speed', 'Shot damage', 'Armor', 'Toughness', 'Durability'];
+
+/** The export's item behind an entry; a mod entry's icon has numbers that are not the mod's. */
+function sortItem(e) {
+  const n = e.kind === 'ITEM' ? itemFor(e) : null;
+  return n === null ? null : data.items[n];
+}
+
+function sortMenu() {
+  const last = current.sort;
+  menu('Sort unranked', [
+    last && ['Reverse (' + last.by + ')', () => sortUnranked(last.by, !last.reversed)],
+    ['Name', () => sortUnranked('Name', false)],
+    ['Mod', () => sortUnranked('Mod', false)],
+    ...SORT_STATS.map(by => [by, () => sortUnranked(by, false)]),
+  ]);
+}
+
+function sortUnranked(by, reversed) {
+  const c = current;
+  let found = null;
+  let changed;
+  if (by === 'Name' || by === 'Mod') {
+    const mod = e => { const i = sortItem(e); return by === 'Mod' ? modName(i ? i.m : e.id.split(':')[0]) : ''; };
+    const order = (a, b) => mod(a).localeCompare(mod(b)) || a.name.localeCompare(b.name);
+    changed = edit(l => Lists.setTray(l, [...l.tray].sort(reversed ? (a, b) => order(b, a) : order)));
+  } else {
+    const value = e => { const i = sortItem(e); return i ? Lists.statOf(i.g, by) : null; };
+    found = c.list.tray.filter(e => value(e) !== null).length;
+    if (!found) { say('Nothing unranked has a number for ' + by + ' in this export.'); return; }
+    changed = edit(l => Lists.sortTray(l, value, reversed));
+  }
+  c.sort = { by, reversed };
+  if (changed) redraw();
+  say('Sorted by ' + by + (reversed ? ', reversed' : '') +
+      (found === null ? '.' : ': ' + found + ' of ' + c.list.tray.length + ' had a number.'), true);
 }
 
 // ---- picking ----
@@ -718,6 +759,9 @@ function addPage(id, page) {
 /** The list entry for an item of the export, as the game would make it. */
 function entryFor(n) {
   const item = data.items[n];
+  // Fluids, spell parts and the like are their own sort of entry.
+  if (item.o && item.k) return { kind: 'OTHER', id: item.k, name: item.n || item.id, note: '', isNew: false,
+                                 members: [], data: null };
   return { kind: 'ITEM', id: item.k || item.id, name: item.n || item.id, note: '', isNew: false, members: [],
            data: item.s || JSON.stringify({ id: item.id, count: 1 }) };
 }

@@ -5,7 +5,7 @@
 const Lists = (() => {
   const COLORS = [0xFF7F7F, 0xFFBF7F, 0xFFDF7F, 0xFFFF7F, 0xBFFF7F, 0x7FFF7F,
                   0x7FFFFF, 0x7FBFFF, 0x7F7FFF, 0xFF7FFF, 0xBF7FBF, 0xCFCFCF];
-  const KINDS = ['ITEM', 'MOB', 'MOD'];
+  const KINDS = ['ITEM', 'MOB', 'MOD', 'OTHER'];
   const key = e => e.kind + '|' + e.id;
 
   function text(o, name, what) {
@@ -209,6 +209,35 @@ const Lists = (() => {
     return true;
   }
 
+  // ---- sorting the unranked, as in the game (TierList.sortTray) ----
+  /** One stat's number out of the export's "Label: 12" lines, or null. */
+  function statOf(lines, label) {
+    for (const line of lines || []) {
+      if (!line.startsWith(label + ': ')) continue;
+      const n = Number(line.slice(label.length + 2).replace('~', ''));
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
+  }
+
+  /** Highest number first, or lowest; those with no number keep their order, at the end. */
+  function sortTray(list, value, lowestFirst) {
+    const numbered = [], rest = [];
+    for (const e of list.tray) {
+      const n = value(e);
+      if (n === null) rest.push(e); else numbered.push([n, e]);
+    }
+    numbered.sort((a, b) => lowestFirst ? a[0] - b[0] : b[0] - a[0]);
+    return setTray(list, [...numbered.map(x => x[1]), ...rest]);
+  }
+
+  /** Puts the tray in this order; says whether that changed anything. */
+  function setTray(list, tray) {
+    const changed = tray.some((e, i) => e !== list.tray[i]);
+    list.tray = tray;
+    return changed;
+  }
+
   // ---- picking, as on the board in the game (Selection.java) ----
   function picker() {
     let keys = [];
@@ -242,5 +271,5 @@ const Lists = (() => {
   }
 
   return { COLORS, key, parse, serialize, copy, create, order, all, find, contains, top, whereIs,
-           add, remove, move, combine, split, setNote, addRow, editRow, moveRow, removeRow, picker };
+           add, remove, move, combine, split, setNote, addRow, editRow, moveRow, removeRow, picker, statOf, sortTray, setTray };
 })();

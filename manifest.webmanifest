@@ -1,6 +1,6 @@
 {
-  "name": "Lantern Shelf",
-  "short_name": "Lantern Shelf",
+  "name": "PhoneTierList",
+  "short_name": "PhoneTierList",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#1a1a1f",
